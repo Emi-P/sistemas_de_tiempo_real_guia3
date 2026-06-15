@@ -1,0 +1,33 @@
+# STM32CubeIDE / Eclipse
+.cproject
+.project
+.settings/
+.mxproject
+*.launch
+
+# Build output
+Debug/
+Release/
+
+# Binaries
+*.elf
+*.hex
+*.bin
+*.list
+*.map
+
+# Object files
+*.o
+*.d
+*.su
+
+# IDE/editor
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
