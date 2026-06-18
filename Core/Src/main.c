@@ -53,8 +53,8 @@ const osThreadAttr_t defaultTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 /* USER CODE BEGIN PV */
-QueueHandle_t xFifo;
-SemaphoreHandle_t xCountingSemaphore;
+SemaphoreHandle_t xSemRunA;
+SemaphoreHandle_t xSemRunB;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -63,7 +63,8 @@ static void MX_GPIO_Init(void);
 void StartDefaultTask(void *argument);
 
 /* USER CODE BEGIN PFP */
-void vTareaProcesador(void *pvParameters);
+void vTaskA(void *pvParameters);
+void vTaskB(void *pvParameters);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -103,9 +104,11 @@ int main(void)
   /* USER CODE BEGIN 2 */
   MX_USB_DEVICE_Init();
 
-  xFifo = xQueueCreate(10, sizeof(char));
-  xCountingSemaphore = xSemaphoreCreateCounting(10, 0);
-  xTaskCreate(vTareaProcesador, "Procesador", 256, NULL, 2, NULL);
+  xSemRunA = xSemaphoreCreateBinary();
+  xSemRunB = xSemaphoreCreateBinary();
+  xSemaphoreGive(xSemRunA);
+  xTaskCreate(vTaskA, "TaskA", 128, NULL, 1, NULL);
+  xTaskCreate(vTaskB, "TaskB", 128, NULL, 1, NULL);
 
   vTaskStartScheduler();
   /* USER CODE END 2 */
@@ -338,24 +341,24 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-void vTareaProcesador(void *pvParameters)
+void vTaskA(void *pvParameters)
 {
-  char c;
-  UBaseType_t count;
-  char msg[64];
-
+  vTaskDelay(pdMS_TO_TICKS(1000));
   for(;;)
   {
-    xSemaphoreTake(xCountingSemaphore, portMAX_DELAY);
-    xQueueReceive(xFifo, &c, 0);
+    xSemaphoreTake(xSemRunA, portMAX_DELAY);
+    CDC_Transmit_FS((uint8_t*)"--- TAREA A EJECUTANDOSE ---\r\n", 30);
+    xSemaphoreGive(xSemRunB);
+  }
+}
 
-    HAL_GPIO_WritePin(LD4_GPIO_Port, LD4_Pin, GPIO_PIN_SET);
-    vTaskDelay(pdMS_TO_TICKS(50));
-    HAL_GPIO_WritePin(LD4_GPIO_Port, LD4_Pin, GPIO_PIN_RESET);
-
-    count = uxSemaphoreGetCount(xCountingSemaphore);
-    sprintf(msg, "Recibido:'%c' - Caracteres pendientes:%lu\r\n", c, (unsigned long)count);
-    CDC_Transmit_FS((uint8_t*)msg, strlen(msg));
+void vTaskB(void *pvParameters)
+{
+  for(;;)
+  {
+    xSemaphoreTake(xSemRunB, portMAX_DELAY);
+    CDC_Transmit_FS((uint8_t*)"*** TAREA B EJECUTANDOSE ***\r\n", 30);
+    xSemaphoreGive(xSemRunA);
   }
 }
 /* USER CODE END 4 */

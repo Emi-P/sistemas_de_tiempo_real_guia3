@@ -1,0 +1,13 @@
+Observación: Corrupción con CDC vs UART físico (Desafío 3)
+
+Con CDC_Transmit_FS no se observó corrupción aunque se ejecute sin mutex porque:
+- Las cadenas son literales en flash (.rodata), cada tarea apunta a su propia dirección de memoria
+- CDC_Transmit_FS no copia datos a un buffer intermedio compartido; solo asigna el puntero al periférico USB
+- El driver USB retorna USBD_BUSY si TxState != 0, frenando la llamada concurrente
+
+Para forzar la condición de carrera y observar la corrupción real habría que usar un buffer
+compartido en RAM escrito byte por byte con una demora artificial entre caracteres,
+replicando el comportamiento que tendría HAL_UART_Transmit con un buffer único de salida.
+
+Sin mutex, una tarea escribe hasta la mitad del mensaje, es preemteada, y la otra escribe
+encima -> produce salida corrupta del tipo "--- TA*** TAREA B EJE...".
