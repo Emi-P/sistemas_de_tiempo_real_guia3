@@ -266,8 +266,26 @@ static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
   BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+  uint32_t i;
 
-  vTaskNotifyGiveFromISR(xTaskTerminalHandle, &xHigherPriorityTaskWoken);
+  for (i = 0; i < *Len; i++)
+  {
+    switch (Buf[i])
+    {
+      case '1':
+        xTaskNotifyFromISR(xTaskTerminalHandle, 0x01, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
+        break;
+      case '2':
+        xTaskNotifyFromISR(xTaskTerminalHandle, 0x02, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
+        break;
+      case '3':
+        xTaskNotifyFromISR(xTaskTerminalHandle, 0x03, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
+        break;
+      case '4':
+        xTaskNotifyFromISR(xTaskTerminalHandle, 0x04, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
+        break;
+    }
+  }
 
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
   USBD_CDC_ReceivePacket(&hUsbDeviceFS);

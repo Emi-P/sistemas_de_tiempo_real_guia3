@@ -338,10 +338,29 @@ static void MX_GPIO_Init(void)
 /* USER CODE BEGIN 4 */
 void vTareaTerminal(void *pvParameters)
 {
+  uint32_t ulNotifiedValue;
+
   for(;;)
   {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
+    xTaskNotifyWait(0, 0, &ulNotifiedValue, portMAX_DELAY);
+
+    HAL_GPIO_WritePin(GPIOD, LD4_Pin | LD3_Pin | LD5_Pin | LD6_Pin, GPIO_PIN_RESET);
+
+    switch (ulNotifiedValue)
+    {
+      case 0x01:
+        HAL_GPIO_WritePin(GPIOD, LD4_Pin, GPIO_PIN_SET);
+        break;
+      case 0x02:
+        HAL_GPIO_WritePin(GPIOD, LD3_Pin, GPIO_PIN_SET);
+        break;
+      case 0x03:
+        HAL_GPIO_WritePin(GPIOD, LD5_Pin, GPIO_PIN_SET);
+        break;
+      case 0x04:
+        HAL_GPIO_WritePin(GPIOD, LD6_Pin, GPIO_PIN_SET);
+        break;
+    }
   }
 }
 /* USER CODE END 4 */
