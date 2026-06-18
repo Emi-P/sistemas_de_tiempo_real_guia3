@@ -24,7 +24,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "usbd_cdc_if.h"
-#include "semphr.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include <stdio.h>
 #include <string.h>
 /* USER CODE END Includes */
@@ -53,8 +54,7 @@ const osThreadAttr_t defaultTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 /* USER CODE BEGIN PV */
-SemaphoreHandle_t xSemRunA;
-SemaphoreHandle_t xSemRunB;
+TaskHandle_t xTaskTerminalHandle;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -63,8 +63,7 @@ static void MX_GPIO_Init(void);
 void StartDefaultTask(void *argument);
 
 /* USER CODE BEGIN PFP */
-void vTaskA(void *pvParameters);
-void vTaskB(void *pvParameters);
+void vTareaTerminal(void *pvParameters);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -104,11 +103,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   MX_USB_DEVICE_Init();
 
-  xSemRunA = xSemaphoreCreateBinary();
-  xSemRunB = xSemaphoreCreateBinary();
-  xSemaphoreGive(xSemRunA);
-  xTaskCreate(vTaskA, "TaskA", 128, NULL, 1, NULL);
-  xTaskCreate(vTaskB, "TaskB", 128, NULL, 1, NULL);
+  xTaskCreate(vTareaTerminal, "Terminal", 128, NULL, 1, &xTaskTerminalHandle);
 
   vTaskStartScheduler();
   /* USER CODE END 2 */
@@ -341,24 +336,12 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-void vTaskA(void *pvParameters)
-{
-  vTaskDelay(pdMS_TO_TICKS(1000));
-  for(;;)
-  {
-    xSemaphoreTake(xSemRunA, portMAX_DELAY);
-    CDC_Transmit_FS((uint8_t*)"--- TAREA A EJECUTANDOSE ---\r\n", 30);
-    xSemaphoreGive(xSemRunB);
-  }
-}
-
-void vTaskB(void *pvParameters)
+void vTareaTerminal(void *pvParameters)
 {
   for(;;)
   {
-    xSemaphoreTake(xSemRunB, portMAX_DELAY);
-    CDC_Transmit_FS((uint8_t*)"*** TAREA B EJECUTANDOSE ***\r\n", 30);
-    xSemaphoreGive(xSemRunA);
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
   }
 }
 /* USER CODE END 4 */
