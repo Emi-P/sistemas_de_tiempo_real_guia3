@@ -23,6 +23,11 @@
 
 /* USER CODE BEGIN INCLUDE */
 #include <string.h>
+#include "FreeRTOS.h"
+#include "semphr.h"
+
+extern QueueHandle_t xFifo;
+extern SemaphoreHandle_t xCountingSemaphore;
 /* USER CODE END INCLUDE */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -261,8 +266,19 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
+  BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+  uint32_t i;
+
+  for (i = 0; i < *Len; i++)
+  {
+    xQueueSendFromISR(xFifo, &Buf[i], &xHigherPriorityTaskWoken);
+    xSemaphoreGiveFromISR(xCountingSemaphore, &xHigherPriorityTaskWoken);
+  }
+
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
   USBD_CDC_ReceivePacket(&hUsbDeviceFS);
+
+  portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 
   return (USBD_OK);
   /* USER CODE END 6 */

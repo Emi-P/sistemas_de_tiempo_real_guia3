@@ -25,6 +25,8 @@
 /* USER CODE BEGIN Includes */
 #include "usbd_cdc_if.h"
 #include "semphr.h"
+#include <stdio.h>
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -51,8 +53,8 @@ const osThreadAttr_t defaultTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 /* USER CODE BEGIN PV */
-TaskHandle_t xTaskButtonHandle;
-SemaphoreHandle_t xButtonSemaphore;
+QueueHandle_t xFifo;
+SemaphoreHandle_t xCountingSemaphore;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -61,9 +63,7 @@ static void MX_GPIO_Init(void);
 void StartDefaultTask(void *argument);
 
 /* USER CODE BEGIN PFP */
-uint8_t *COM_Buffer;
-uint32_t *len_COM_Buffer;
-void vTaskButton(void *pvParameters);
+void vTareaProcesador(void *pvParameters);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -103,8 +103,9 @@ int main(void)
   /* USER CODE BEGIN 2 */
   MX_USB_DEVICE_Init();
 
-  xButtonSemaphore = xSemaphoreCreateBinary();
-  xTaskCreate(vTaskButton, "Button", 128, NULL, 2, &xTaskButtonHandle);
+  xFifo = xQueueCreate(10, sizeof(char));
+  xCountingSemaphore = xSemaphoreCreateCounting(10, 0);
+  xTaskCreate(vTareaProcesador, "Procesador", 256, NULL, 2, NULL);
 
   vTaskStartScheduler();
   /* USER CODE END 2 */
@@ -337,22 +338,24 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+void vTareaProcesador(void *pvParameters)
 {
-  if (GPIO_Pin == GPIO_PIN_0)
-  {
-    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xSemaphoreGiveFromISR(xButtonSemaphore, &xHigherPriorityTaskWoken);
-    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
-  }
-}
+  char c;
+  UBaseType_t count;
+  char msg[64];
 
-void vTaskButton(void *pvParameters)
-{
   for(;;)
   {
-    xSemaphoreTake(xButtonSemaphore, portMAX_DELAY);
-    CDC_Transmit_FS((uint8_t*)"[EVENTO] Pulsador accionado\r\n", 29);
+    xSemaphoreTake(xCountingSemaphore, portMAX_DELAY);
+    xQueueReceive(xFifo, &c, 0);
+
+    HAL_GPIO_WritePin(LD4_GPIO_Port, LD4_Pin, GPIO_PIN_SET);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    HAL_GPIO_WritePin(LD4_GPIO_Port, LD4_Pin, GPIO_PIN_RESET);
+
+    count = uxSemaphoreGetCount(xCountingSemaphore);
+    sprintf(msg, "Recibido:'%c' - Caracteres pendientes:%lu\r\n", c, (unsigned long)count);
+    CDC_Transmit_FS((uint8_t*)msg, strlen(msg));
   }
 }
 /* USER CODE END 4 */
