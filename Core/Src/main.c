@@ -51,7 +51,8 @@ const osThreadAttr_t defaultTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 /* USER CODE BEGIN PV */
-SemaphoreHandle_t buttonSemaphore;
+TaskHandle_t xTaskButtonHandle;
+SemaphoreHandle_t xButtonSemaphore;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -62,7 +63,7 @@ void StartDefaultTask(void *argument);
 /* USER CODE BEGIN PFP */
 uint8_t *COM_Buffer;
 uint32_t *len_COM_Buffer;
-void ButtonTask(void *argument);
+void vTaskButton(void *pvParameters);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -100,7 +101,12 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   /* USER CODE BEGIN 2 */
+  MX_USB_DEVICE_Init();
 
+  xButtonSemaphore = xSemaphoreCreateBinary();
+  xTaskCreate(vTaskButton, "Button", 128, NULL, 2, &xTaskButtonHandle);
+
+  vTaskStartScheduler();
   /* USER CODE END 2 */
 
   /* Init scheduler */
@@ -111,7 +117,7 @@ int main(void)
   /* USER CODE END RTOS_MUTEX */
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
-  buttonSemaphore = xSemaphoreCreateBinary();
+  /* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
 
   /* USER CODE BEGIN RTOS_TIMERS */
@@ -127,7 +133,7 @@ int main(void)
   defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
-  osThreadNew(ButtonTask, NULL, NULL);
+  /* add threads, ... */
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -335,16 +341,18 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
   if (GPIO_Pin == GPIO_PIN_0)
   {
-    xSemaphoreGiveFromISR(buttonSemaphore, NULL);
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xSemaphoreGiveFromISR(xButtonSemaphore, &xHigherPriorityTaskWoken);
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
   }
 }
 
-void ButtonTask(void *argument)
+void vTaskButton(void *pvParameters)
 {
   for(;;)
   {
-    xSemaphoreTake(buttonSemaphore, portMAX_DELAY);
-    CDC_Transmit_FS((uint8_t*)"[EVENTO] Pulsador accionad0\r\n", 29);
+    xSemaphoreTake(xButtonSemaphore, portMAX_DELAY);
+    CDC_Transmit_FS((uint8_t*)"[EVENTO] Pulsador accionado\r\n", 29);
   }
 }
 /* USER CODE END 4 */
@@ -358,8 +366,6 @@ void ButtonTask(void *argument)
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument)
 {
-  /* init code for USB_DEVICE */
-  MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 5 */
   /* Infinite loop */
   for(;;)

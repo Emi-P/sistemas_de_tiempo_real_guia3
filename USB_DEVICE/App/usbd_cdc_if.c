@@ -264,9 +264,6 @@ static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
   USBD_CDC_ReceivePacket(&hUsbDeviceFS);
 
-  strcpy((char*)UserTxBufferFS, "Hola desde la plaquinha\r\n");
-  CDC_Transmit_FS(UserTxBufferFS, 16);
-
   return (USBD_OK);
   /* USER CODE END 6 */
 }
